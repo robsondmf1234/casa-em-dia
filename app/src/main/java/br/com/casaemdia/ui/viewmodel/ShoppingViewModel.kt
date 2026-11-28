@@ -28,6 +28,8 @@ data class ShoppingUiState(
     val purchased: List<ShoppingItem> = emptyList(),
     val suggestions: List<InventoryItem> = emptyList(),
     val actionFailed: Boolean = false,
+    /** Último item apagado, enquanto a tela oferece "Desfazer". */
+    val recentlyDeleted: ShoppingItem? = null,
 )
 
 class ShoppingViewModel(
@@ -38,17 +40,24 @@ class ShoppingViewModel(
 ) : ViewModel() {
 
     private val failed = MutableStateFlow(false)
+    private val recentlyDeleted = MutableStateFlow<ShoppingItem?>(null)
     private val reload = MutableStateFlow(0)
 
     val uiState: StateFlow<ShoppingUiState> = reload
         .flatMapLatest {
-            combine(inventory.observeItems(), shopping.observeItems(), failed) { stock, list, failure ->
+            combine(
+                inventory.observeItems(),
+                shopping.observeItems(),
+                failed,
+                recentlyDeleted,
+            ) { stock, list, failure, deleted ->
                 ShoppingUiState(
                     isLoading = false,
                     pending = list.filter { !it.purchased },
                     purchased = list.filter { it.purchased },
                     suggestions = suggestShoppingItems(stock, list),
                     actionFailed = failure,
+                    recentlyDeleted = deleted,
                 )
             }.catch { emit(ShoppingUiState(isLoading = false, hasError = true)) }
         }
@@ -73,7 +82,21 @@ class ShoppingViewModel(
         }
     }
 
-    fun delete(item: ShoppingItem) = launchAction { shopping.delete(item.id) }
+    fun delete(item: ShoppingItem) = launchAction {
+        shopping.delete(item.id)
+        recentlyDeleted.value = item
+    }
+
+    /** Devolve o item apagado à lista com o mesmo id, quantidade, marcação e vínculo com o estoque. */
+    fun undoDelete(item: ShoppingItem) {
+        recentlyDeleted.value = null
+        launchAction { shopping.add(item) }
+    }
+
+    /** A oferta de "Desfazer" acabou (tempo esgotado ou dispensada); a exclusão fica valendo. */
+    fun deleteUndoExpired() {
+        recentlyDeleted.value = null
+    }
 
     fun clearPurchased() = launchAction { shopping.clearPurchased() }
 

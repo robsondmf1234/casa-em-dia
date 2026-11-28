@@ -1,8 +1,10 @@
 package br.com.casaemdia.ui.shopping
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,15 +21,21 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
@@ -46,6 +54,7 @@ import br.com.casaemdia.ui.components.labelRes
 import br.com.casaemdia.ui.theme.CasaEmDiaTheme
 import br.com.casaemdia.ui.viewmodel.ShoppingUiState
 import br.com.casaemdia.ui.viewmodel.ShoppingViewModel
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -54,21 +63,48 @@ fun ShoppingScreen(
     viewModel: ShoppingViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    when {
-        state.isLoading -> LoadingState(modifier)
-        state.hasError -> ErrorState(stringResource(R.string.generic_error), viewModel::retry, modifier)
-        else -> ShoppingContent(
-            state = state,
-            onAddManual = viewModel::addManual,
-            onAddSuggestion = viewModel::addSuggestion,
-            onAddAllSuggestions = viewModel::addAllSuggestions,
-            onTogglePurchased = viewModel::togglePurchased,
-            onDelete = viewModel::delete,
-            onClearPurchased = viewModel::clearPurchased,
-            modifier = modifier,
-        )
+    val snackbarHostState = remember { SnackbarHostState() }
+    val resources = LocalContext.current.resources
+
+    // Ao apagar um item, oferece "Desfazer" por alguns segundos. Apagar outro item no meio
+    // reinicia o efeito: a oferta anterior some e a exclusão dela fica valendo.
+    val deleted = state.recentlyDeleted
+    LaunchedEffect(deleted) {
+        if (deleted == null) return@LaunchedEffect
+        val result = withTimeoutOrNull(UNDO_DURATION_MS) {
+            snackbarHostState.showSnackbar(
+                message = resources.getString(R.string.shopping_item_removed, deleted.name),
+                actionLabel = resources.getString(R.string.shopping_undo),
+                duration = SnackbarDuration.Indefinite,
+            )
+        }
+        if (result == SnackbarResult.ActionPerformed) {
+            viewModel.undoDelete(deleted)
+        } else {
+            viewModel.deleteUndoExpired()
+        }
+    }
+
+    Box(modifier.fillMaxSize()) {
+        when {
+            state.isLoading -> LoadingState()
+            state.hasError -> ErrorState(stringResource(R.string.generic_error), viewModel::retry)
+            else -> ShoppingContent(
+                state = state,
+                onAddManual = viewModel::addManual,
+                onAddSuggestion = viewModel::addSuggestion,
+                onAddAllSuggestions = viewModel::addAllSuggestions,
+                onTogglePurchased = viewModel::togglePurchased,
+                onDelete = viewModel::delete,
+                onClearPurchased = viewModel::clearPurchased,
+            )
+        }
+        SnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
     }
 }
+
+/** Tempo que o "Desfazer" fica disponível depois de apagar um item. */
+private const val UNDO_DURATION_MS = 5_000L
 
 @Composable
 internal fun ShoppingContent(
