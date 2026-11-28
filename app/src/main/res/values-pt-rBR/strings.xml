@@ -99,6 +99,8 @@
     <string name="shopping_empty_title">Lista vazia</string>
     <string name="shopping_empty_message">Adicione produtos manualmente ou aceite as sugestões de estoque baixo.</string>
     <string name="shopping_add_placeholder">Adicionar à lista</string>
+    <string name="shopping_item_removed">%1$s removido da lista</string>
+    <string name="shopping_undo">Desfazer</string>
     <string name="shopping_mark_purchased">Marcar como comprado</string>
 
     <string name="status_ok">Válido</string>

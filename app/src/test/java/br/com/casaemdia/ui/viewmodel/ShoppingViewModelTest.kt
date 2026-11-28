@@ -14,6 +14,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -144,5 +145,62 @@ class ShoppingViewModelTest {
 
         vm.dismissError()
         assertFalse(vm.uiState.value.actionFailed)
+    }
+
+    @Test
+    fun deletingOffersUndoWithTheRemovedItem() = runTest {
+        val vm = viewModel()
+        val item = vm.uiState.value.pending.single()
+
+        vm.delete(item)
+
+        assertTrue(vm.uiState.value.pending.isEmpty())
+        assertEquals(item, vm.uiState.value.recentlyDeleted)
+    }
+
+    @Test
+    fun undoRestoresTheSameItemWithItsLinkAndClearsTheOffer() = runTest {
+        val vm = viewModel()
+        val item = vm.uiState.value.pending.single()
+        vm.delete(item)
+
+        vm.undoDelete(item)
+
+        assertEquals(listOf(item), vm.uiState.value.pending)
+        assertEquals("1", vm.uiState.value.pending.single().inventoryItemId)
+        assertNull(vm.uiState.value.recentlyDeleted)
+    }
+
+    @Test
+    fun undoKeepsPurchasedItemsInPurchasedSection() = runTest {
+        val vm = viewModel()
+        val bought = vm.uiState.value.purchased.single()
+        vm.delete(bought)
+
+        vm.undoDelete(bought)
+
+        assertEquals(listOf(bought), vm.uiState.value.purchased)
+    }
+
+    @Test
+    fun expiredUndoKeepsTheItemDeleted() = runTest {
+        val vm = viewModel()
+        vm.delete(vm.uiState.value.pending.single())
+
+        vm.deleteUndoExpired()
+
+        assertTrue(vm.uiState.value.pending.isEmpty())
+        assertNull(vm.uiState.value.recentlyDeleted)
+    }
+
+    @Test
+    fun failedDeleteDoesNotOfferUndo() = runTest {
+        val vm = viewModel()
+        shopping.failWrites = true
+
+        vm.delete(vm.uiState.value.pending.single())
+
+        assertTrue(vm.uiState.value.actionFailed)
+        assertNull(vm.uiState.value.recentlyDeleted)
     }
 }
