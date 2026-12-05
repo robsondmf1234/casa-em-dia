@@ -35,6 +35,16 @@ android {
         compose = true
         buildConfig = true
     }
+    testOptions {
+        // Robolectric precisa dos recursos (strings, temas, fontes) nos testes da JVM.
+        unitTests.isIncludeAndroidResources = true
+    }
+    sourceSets {
+        // Schemas exportados do Room, lidos pelo MigrationTestHelper nos testes de migração.
+        // No Robolectric os assets vêm do app, então eles entram só na variante debug
+        // (alguns KB; o APK de release não os inclui).
+        getByName("debug").assets.srcDir("$projectDir/schemas")
+    }
 }
 
 ksp {
@@ -71,4 +81,19 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.androidx.room.testing)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+}
+
+androidComponents {
+    // Os testes da JVM rodam só na variante debug: é nela que estão os schemas do Room (assets)
+    // e a Activity de teste do Compose (ui-test-manifest). O release não tem código próprio.
+    beforeVariants(selector().withBuildType("release")) { variant ->
+        variant.enableUnitTest = false
+    }
 }

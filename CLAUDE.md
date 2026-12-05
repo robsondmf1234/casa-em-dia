@@ -24,7 +24,7 @@ Se houver qualquer dúvida sobre o que implementar (escopo, comportamento, texto
 
 O build precisa de `app/google-services.json` (baixado do console do Firebase; está no `.gitignore` e nunca deve ser commitado). O plugin `com.google.gms.google-services` gera dele o recurso `R.string.default_web_client_id`, usado no login com Google. A impressão SHA-1/SHA-256 da chave de assinatura precisa estar cadastrada no app Android do Firebase, senão o arquivo vem sem os clientes OAuth e o login falha. No CI (`.github/workflows/android-ci.yml`), a Action copia o `app/google-services.ci.json` (fictício, commitado) para `app/google-services.json` antes do build; o login não funciona nesse APK, mas o build e os testes passam.
 
-Só existem testes unitários na JVM (JUnit 4, MockK, kotlinx-coroutines-test). Não há testes instrumentados nem ferramenta de lint/formatação configurada.
+Todos os testes rodam na JVM (JUnit 4, MockK, kotlinx-coroutines-test), inclusive os que precisam de Android: esses usam **Robolectric** (`@RunWith(AndroidJUnit4::class)`). Não há testes instrumentados nem ferramenta de lint/formatação configurada.
 
 ## Arquitetura
 
@@ -61,5 +61,10 @@ MVVM com camadas de Clean Architecture em `app/src/main/java/br/com/casaemdia`:
 - `TODAY` (2025-01-10) e `FIXED_CLOCK`
 - `FakeAuthRepository` e `FakeSettingsRepository`
 - `MainDispatcherRule`, que substitui o `Dispatchers.Main`
+
+Testes com Robolectric (`app/src/test/resources/robolectric.properties` usa um `Application` simples e SDK 35, para não subir o Koin nem o Firebase do `CasaEmDiaApp`):
+
+- **Room:** `DaoTest` usa um banco real em memória; `MigrationTest` usa o `MigrationTestHelper` contra os schemas de `app/schemas/`, expostos como assets **só da variante debug** (no Robolectric os assets vêm do app). Toda migration nova ganha um teste aqui.
+- **Telas em Compose:** `createComposeRule()` (precisa do `ui-test-manifest` em `debugImplementation`). Teste a versão sem estado da tela (`SettingsMenu`, `LoginContent`) ou passe o ViewModel real montado com os fakes (`ShoppingScreen(viewModel = …)`), nunca via Koin. Busque os textos com `context.getString(R.string.…)`, não com o texto fixo. Para animações e esperas, use `compose.mainClock` (`autoAdvance = false` + `advanceTimeBy`).
 
 Os testes de ViewModel seguem um padrão comum. Aplique `@get:Rule val mainDispatcherRule = MainDispatcherRule()` e crie o VM com os fakes e o `FIXED_CLOCK`. Depois comece a coletar `uiState` em `backgroundScope.launch(UnconfinedTestDispatcher(testScheduler))`, porque sem isso o `WhileSubscribed` não emite nada.
