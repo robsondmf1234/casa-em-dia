@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cores da splash; seguem o tema claro/escuro (ver values-night). -->
+    <color name="splash_background">#F7FBF5</color>
+    <color name="splash_icon">#2E7D32</color>
+</resources>
