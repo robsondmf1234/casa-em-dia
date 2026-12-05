@@ -43,9 +43,11 @@ class DaoTest {
 
     @Test
     fun inventoryIsListedByNameIgnoringCase() = runTest {
-        inventory.insertAll(listOf(stock("1", "feijão"), stock("2", "Arroz"), stock("3", "café")))
+        // Sem COLLATE NOCASE (ordem binária) o "Cebola" viria primeiro, porque maiúsculas vêm
+        // antes das minúsculas; ignorando maiúsculas, a ordem é a alfabética.
+        inventory.insertAll(listOf(stock("1", "banana"), stock("2", "Cebola"), stock("3", "abacaxi")))
 
-        assertEquals(listOf("Arroz", "café", "feijão"), inventory.observeAll().first().map { it.name })
+        assertEquals(listOf("abacaxi", "banana", "Cebola"), inventory.observeAll().first().map { it.name })
     }
 
     @Test
@@ -75,17 +77,23 @@ class DaoTest {
     }
 
     @Test
-    fun shoppingListsPendingBeforePurchasedThenByName() = runTest {
+    fun shoppingListsPendingBeforePurchasedThenByNameIgnoringCase() = runTest {
+        // Nos dois grupos, a ordem binária (sem COLLATE NOCASE) poria a palavra com maiúscula
+        // primeiro ("Café" antes de "arroz", "Pão" antes de "azeite").
         shopping.insertAll(
             listOf(
-                entry("1", "Sabão", purchased = true),
-                entry("2", "pão"),
-                entry("3", "Arroz"),
-                entry("4", "Açúcar", purchased = true),
+                entry("1", "Pão", purchased = true),
+                entry("2", "detergente"),
+                entry("3", "Café"),
+                entry("4", "azeite", purchased = true),
+                entry("5", "arroz"),
             ),
         )
 
-        assertEquals(listOf("Arroz", "pão", "Açúcar", "Sabão"), shopping.observeAll().first().map { it.name })
+        assertEquals(
+            listOf("arroz", "Café", "detergente", "azeite", "Pão"),
+            shopping.observeAll().first().map { it.name },
+        )
     }
 
     @Test
