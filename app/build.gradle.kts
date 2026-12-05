@@ -90,6 +90,20 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
 
+// Testes de integração (pacote "integration") precisam do Firebase Emulator Suite ligado.
+// Por padrão ficam de fora do `./gradlew test`; rodam só com -PfirebaseEmulator=true, o que a
+// Action faz dentro de `firebase emulators:exec` (ver .github/workflows/android-ci.yml).
+tasks.withType<Test>().configureEach {
+    if (!project.hasProperty("firebaseEmulator")) {
+        exclude("**/integration/**")
+    }
+    // Mostra no log (inclusive no da Action) qual teste falhou e por quê.
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
+
 androidComponents {
     // Os testes da JVM rodam só na variante debug: é nela que estão os schemas do Room (assets)
     // e a Activity de teste do Compose (ui-test-manifest). O release não tem código próprio.
